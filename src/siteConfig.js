@@ -259,7 +259,7 @@ export function buildShopViews(siteConfig) {
   for (const id of ['hero', 'about', 'products', 'offers', 'services', 'contests', 'jobOpenings', 'employees', 'gallery', 'contact']) {
     if (isEnabled(map, id)) home.push(SECTION_DOM[id]);
   }
-  const views = { home: home.length ? home : ['hero', 'about', 'shop-products', 'contact'] };
+  const views = { home };
   for (const id of ['about', 'products', 'offers', 'services', 'contests', 'jobOpenings', 'employees', 'gallery', 'contact']) {
     if (isEnabled(map, id)) views[NAV_VIEW[id]] = [SECTION_DOM[id]];
   }
@@ -428,12 +428,19 @@ export function wireStoreCtas(business, map, { hasServices = false } = {}) {
   const resolved = resolveHeroCta(map.get('hero'), business);
   const cta = document.getElementById('hero-cta');
   const cta2 = document.getElementById('hero-cta-services');
+  const targetAvailable = (target) =>
+    target === 'whatsapp'
+      ? Boolean(String(business?.orderPhone || '').trim()) || isEnabled(map, 'contact')
+      : isEnabled(map, target || 'contact');
   if (cta) {
-    cta.onclick = () => runCtaTarget(resolved.primaryTarget, business);
+    const showPrimary = targetAvailable(resolved.primaryTarget);
+    cta.classList.toggle('hidden', !showPrimary);
+    cta.onclick = showPrimary ? () => runCtaTarget(resolved.primaryTarget, business) : null;
   }
   if (cta2) {
     const showSecondary =
       Boolean(resolved.secondaryLabel) &&
+      targetAvailable(resolved.secondaryTarget) &&
       (resolved.secondaryTarget !== 'services' || hasServices);
     cta2.classList.toggle('hidden', !showSecondary);
     if (showSecondary) {
@@ -580,8 +587,30 @@ function renderFooter(business, siteConfig) {
  * Apply storefront config from API business object.
  * Returns { shopViews, sectionIds } for main.js routing.
  */
-export function applySiteConfig(business) {
-  const siteConfig = business?.siteConfig;
+export function applySiteConfig(business, catalogSections = {}) {
+  const savedConfig = business?.siteConfig;
+  const savedSections = sectionMap(savedConfig);
+  const contact = savedSections.get('contact');
+  const hasText = (...values) => values.some((value) => String(value ?? '').trim());
+  const hasContent = {
+    ...catalogSections,
+    about: Boolean(resolveAboutBio(business, savedSections)),
+    gallery: savedSections.get('gallery')?.galleryItems?.some(
+      (item) => hasText(item?.imageUrl, item?.youtubeUrl, item?.caption),
+    ) ?? false,
+    contact: hasText(
+      business?.orderPhone, business?.contactEmail, business?.googleMapsUrl,
+      business?.googleMapsEmbedUrl, formatBusinessLocation(business), contact?.description,
+      ...(savedConfig?.socials || []).map((social) => social?.url),
+    ),
+  };
+  const siteConfig = {
+    ...savedConfig,
+    sections: Array.from(savedSections.values(), (section) => ({
+      ...section,
+      enabled: section.enabled !== false && hasContent[section.id] !== false,
+    })),
+  };
   applySiteTheme(siteConfig);
   applyStoreBranding(business);
   const map = sectionMap(siteConfig);

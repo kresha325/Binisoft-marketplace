@@ -2224,7 +2224,19 @@ async function loadShop() {
   updateShopPresentation(business);
   renderLangSwitcher();
   applyShopSeo(business);
-  const routing = applySiteConfig(business);
+  categories = data.categories || [];
+  selectedCategoryId = '';
+  products = data.products || [];
+  employees = data.employees || [];
+  await Promise.all([loadOffers(), loadContests(), loadJobOpenings(), loadServices()]);
+  const routing = applySiteConfig(business, {
+    products: products.length > 0,
+    offers: offers.length > 0,
+    contests: contests.length > 0,
+    jobOpenings: jobOpenings.length > 0,
+    services: services.length > 0,
+    employees: employees.length > 0,
+  });
   refreshStoreDrawer();
   syncMobileNavHost();
   renderContactCards(business);
@@ -2237,7 +2249,7 @@ async function loadShop() {
   initThemeToggle();
   renderHeroStats(business);
   if (routing?.shopViews) SHOP_VIEWS = routing.shopViews;
-  if (routing?.sectionIds?.length) SHOP_SECTION_IDS = routing.sectionIds;
+  if (routing?.sectionIds) SHOP_SECTION_IDS = routing.sectionIds;
   if (isStoreMode()) {
     SHOP_SECTION_IDS.forEach((id) => {
       document.getElementById(id)?.classList.remove('view-hidden');
@@ -2245,21 +2257,13 @@ async function loadShop() {
     syncStoreBottomNav();
   }
   requestAnimationFrame(() => setShopView(parseShopViewFromHash()));
-  categories = data.categories || [];
-  selectedCategoryId = '';
   catalogExpanded = !isStoreMode() || parseShopViewFromHash() === 'products';
-  products = data.products || [];
-  employees = data.employees || [];
   renderEmployees();
   const countEl = document.getElementById('catalog-count');
   if (countEl && data.productCount != null) {
     countEl.textContent = `${data.productCount} produkte`;
     countEl.classList.remove('hidden');
   }
-  await loadOffers();
-  await loadContests();
-  await loadJobOpenings();
-  await loadServices();
   renderCatalog();
   showOrderKeyHint();
 }
